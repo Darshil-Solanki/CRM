@@ -1,84 +1,35 @@
-from django.shortcuts import render, redirect
-from .models import Customer, Order, Product
-from .forms import OrderForm
-from .filters import OrderFilter
+from pathlib import Path
 
-# Create your views here.
-
-def dashboard(request):
-    orders = Order.objects.all().order_by('-status')[0:5]
-    customers = Customer.objects.all()
-
-    total_customers = customers.count()
-
-    total_orders = Order.objects.all().count()
-    delivered = Order.objects.filter(status=Order.STATUS.DELIVERED).count()
-    pending = Order.objects.filter(status=Order.STATUS.PENDING).count()
-
-    context = {
-        'orders': orders, 'customers' : customers, 
-        'total_customers':total_customers, 'total_orders':total_orders,
-        'delivered':delivered, 'pending':pending
-    }
-
-    return render(request, 'core/dashboard.html', context)
+from django.conf import settings
+from django.http import FileResponse, HttpResponse
 
 
-def products(request):
-	products = Product.objects.all()
-	context = {'products':products}
-	return render(request, 'core/products.html', context)
+def health(request):
+    """Liveness check for the hosting platform. Touches no database, so it stays cheap."""
+    return HttpResponse("ok", content_type="text/plain")
 
 
-def customer(request, pk):
-	customer = Customer.objects.get(id=pk)
-	orders = customer.order_set.all()
-	total_orders = orders.count()
+def spa(request, path=""):
+    """Serve the built React app under /app/. Unknown paths get index.html so the
+    client-side router can handle them. Hashed assets are cached for a year."""
+    dist = Path(settings.SPA_DIST).resolve()
+    index = dist / "index.html"
+    if not index.is_file():
+        return HttpResponse(
+            "The frontend is not built. Run `npm run build` in the frontend directory.",
+            status=503,
+            content_type="text/plain",
+        )
 
-	order_filter = OrderFilter(request.GET, queryset=orders) 
-	orders = order_filter.qs
+    if path:
+        candidate = (dist / path).resolve()
+        # Refuse anything that resolves outside the build folder.
+        if dist in candidate.parents and candidate.is_file():
+            response = FileResponse(candidate.open("rb"))
+            if path.startswith("assets/"):
+                response["Cache-Control"] = "public, max-age=31536000, immutable"
+            return response
 
-	context = {'customer':customer, 'orders':orders,
-			'total_orders':total_orders, 'filter':order_filter
-	}
-	return render(request, 'core/customer.html', context)
-
-
-
-def create_order(request):
-	action = 'create'
-	form = OrderForm()
-	if request.method == 'POST':
-		form = OrderForm(request.POST)
-		if form.is_valid():
-			form.save()
-			return redirect('/')
-
-	context =  {'action':action, 'form':form}
-	return render(request, 'core/order_form.html', context)
-
-
-def update_order(request, pk):
-	action = 'update'
-	order = Order.objects.get(id=pk)
-	form = OrderForm(instance=order)
-
-	if request.method == 'POST':
-		form = OrderForm(request.POST, instance=order)
-		if form.is_valid():
-			form.save()
-			return redirect('/customer/' + str(order.customer.pk))
-
-	context =  {'action':action, 'form':form}
-	return render(request, 'core/order_form.html', context)
-
-
-def delete_order(request, pk):
-	order = Order.objects.get(id=pk)
-	if request.method == 'POST':
-		customer_id = order.customer.pk
-		customer_url = '/customer/' + str(customer_id)
-		order.delete()
-		return redirect(customer_url)
-		
-	return render(request, 'core/delete_item.html', {'item':order})
+    response = FileResponse(index.open("rb"), content_type="text/html")
+    response["Cache-Control"] = "no-cache"
+    return response

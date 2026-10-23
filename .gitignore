@@ -1,27 +1,25 @@
-# Django
-*.log
-*.pot
-*.pyc
-__pycache__
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Environment and secrets
+.env
+
+# Local data and runtime output
+staticfiles/
 db.sqlite3
-media
+logs/
+*.log
 
-# Backup files 
-*.bak 
+# Uploaded files (product images, avatars) when not using S3
+media/
 
-# Python 
-*.py[cod] 
-*$py.class 
-
-# pyenv 
-.python-version 
-
-# Environments 
-.env 
-.venv 
-env/ 
-venv/ 
-ENV/ 
-env.bak/ 
-venv.bak/ 
-
+# Frontend
+frontend/node_modules/
+frontend/dist/

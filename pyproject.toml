@@ -1,0 +1,22 @@
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+extend-exclude = ["core/migrations"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "DJ"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "crm.settings"
+python_files = ["test_*.py"]
+addopts = "-ra --strict-markers"
+env = ["DJANGO_DEBUG=1", "CELERY_EAGER=1"]
+
+[tool.coverage.run]
+source = ["core", "crm"]
+omit = ["*/migrations/*", "*/management/commands/seed_demo.py", "crm/asgi.py", "crm/wsgi.py", "crm/celery.py"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 85
